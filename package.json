@@ -1,0 +1,23 @@
+{
+  "name": "agenda",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Private, homelab-first, open-source (AGPL-3.0-or-later) Calendar & Contacts hub with native CalDAV/CardDAV and Tailscale Pairing v2.",
+  "license": "AGPL-3.0-or-later",
+  "author": "Diego Barreto <https://github.com/BarretoDiego>",
+  "workspaces": [
+    "server",
+    "web"
+  ],
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "dev:server": "npm --workspace server run dev",
+    "dev:web": "npm --workspace web run dev",
+    "build": "npm --workspace server run build && npm --workspace web run build",
+    "typecheck": "npm --workspace server run typecheck && npm --workspace web run typecheck && npm --prefix mobile run typecheck",
+    "test": "npm --workspace server run test",
+    "lint:hygiene": "node scripts/check-hygiene.mjs"
+  }
+}

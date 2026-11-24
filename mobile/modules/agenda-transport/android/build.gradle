@@ -1,0 +1,15 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'dev.barreto.agenda'
+version = '0.1.0'
+
+android {
+  namespace "dev.barreto.agenda.transport"
+}
+
+dependencies {
+  implementation 'com.squareup.okhttp3:okhttp:4.9.2'
+}

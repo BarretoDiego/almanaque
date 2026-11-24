@@ -1,9 +1,83 @@
 # Agenda — Calendário e Contatos Privados (CalDAV / CardDAV)
 
-Alternativa privada, gratuita e open source (GNU AGPL-3.0-or-later) ao Google Calendar e Google Contacts, integrada à **Tailscale** e ao **Homelab**.
+Alternativa privada, gratuita e open source (**GNU AGPL-3.0-or-later**) ao Google Calendar e Google Contacts, integrada à **Tailscale** e ao **Homelab**, parte da **Barreto Personal Suite**.
 
-- **Compatibilidade Nativa CalDAV & CardDAV**: sincroniza diretamente com o app nativo de Calendário e Contatos no iOS, macOS e Android (via DAVx⁵ ou app próprio), além de Web PWA e Mobile Expo modernos.
-- **Agendas Compartilhadas**: compartilhe calendários e eventos com família e amigos pela Tailscale com permissões de leitura ou edição.
-- **Lembretes e Automação no Homelab**: recorrências RFC 5545, notificações, convites `.ics` e integração com tarefas do **Caderno**.
+## Recursos Principais
 
-> Regras compartilhadas da suite: [../../AGENTS.md](../../AGENTS.md) · Portas Tailnet: `8550–8552` (local `127.0.0.1:4550`).
+- **Homelab Hub (`server/`, Node 22+ TypeScript + SQLite WAL)**:
+  - Escuta em `127.0.0.1:4550`, disponível na porta mesh `8550` via Tailscale Serve ou Caddy.
+  - Descoberta da suite em `GET /healthz` e `GET /.well-known/suite-service.json`.
+  - **Calendários RFC 5545 / iCalendar + CalDAV (RFC 4791)**: múltiplos calendários coloridos, dia inteiro e fuso horário, recorrências `RRULE` + `EXDATE`, lembretes `VALARM`, importação/exportação `.ics`, convites `.ics` (`METHOD:REQUEST`), e endpoints CalDAV (`/.well-known/caldav`, `OPTIONS`, `PROPFIND`, `PROPPATCH`, `REPORT` `calendar-query`/`calendar-multiget`/`sync-collection`, `MKCALENDAR`, `PUT`/`DELETE` com `ETag`/`If-Match`).
+  - **Contatos vCard 4.0 (RFC 6350) + CardDAV (RFC 6352)**: telefones, e-mails, endereços, grupos, fotos, aniversários projetados automaticamente no calendário virtual **Aniversários**, importação/exportação `.vcf` e endpoints CardDAV (`/.well-known/carddav`).
+  - **Compartilhamento & Integração com a Suite**: calendários compartilhados com família/amigos via Tailscale (somente leitura ou leitura+escrita) e feed virtual de tarefas com prazo vindo do **Caderno**.
+  - **Pareamento v2 (Padrão Dita)**: QR Code sem segredos persistentes, código de verificação HMAC-SHA256 de 6 dígitos (validado pelo vetor `625877`), tokens individuais por aparelho gravados somente em hash SHA-256 (`devices.json` `0600`) e **senhas de app CalDAV/CardDAV individuais revogáveis por dispositivo**.
+- **Web PWA (`web/`, React + Vite + TypeScript)** e **Mobile (`mobile/`, Expo / React Native, bundle `dev.barreto.agenda`)**:
+  - Visões **Mês**, **Semana**, **Dia** e **Pauta**, gestão de **Contatos**, geração de perfil `.mobileconfig` para Apple iOS/macOS e senhas para **DAVx⁵** no Android, Pareamento v2 com **Avançado** recolhido e **Modo Demonstração (`DEMO_MODE`)**.
+
+## Desenvolvimento
+
+Use Node.js 22.13+ e npm 10+.
+
+```bash
+npm ci
+npm --prefix mobile ci
+npm run dev:server
+npm run dev:web
+```
+
+A API escuta em `http://127.0.0.1:4550`. Abra a PWA de desenvolvimento em `http://localhost:5173` e escolha **Usar Servidor Local**. Para conhecer o app com dados fictícios, use **Modo Demonstração** na tela inicial. Os builds também aceitam `VITE_DEMO_MODE=1` (PWA) e `EXPO_PUBLIC_DEMO_MODE=1` (mobile). Para semear a base de demonstração do servidor, use `DEMO_MODE=1 npm run dev:server` com um diretório de dados separado.
+
+## Homelab
+
+Copie `.env.example` para `.env`. O Docker Compose publica a porta do hub apenas em `127.0.0.1:4550`. Como alternativa ao contêiner, o arquivo [agenda.service](deploy/systemd/agenda.service) usa `/opt/agenda` para o checkout compilado e lê a configuração em `/etc/agenda/agenda.env`.
+
+### Modo Easy (Tailscale)
+
+1. Entre na tailnet com o nó do Homelab, habilite o MagicDNS e os certificados HTTPS.
+2. Execute `./deploy/tailscale-serve.sh --print-url` para obter a URL a partir do DNS informado por `tailscale status --json`. Defina esse valor como `AGENDA_PUBLIC_URL` no `.env`.
+3. Inicie o hub com `docker compose up -d --build` ou systemd. Execute `./deploy/tailscale-serve.sh` no Homelab para publicar na tailnet na porta `8550`. Restrinja o acesso à porta pelo Tailscale Sharing e Grants.
+
+### Modo Full Self-Hosted (Headscale + Caddy)
+
+1. Conecte o Homelab e os aparelhos ao seu Headscale. Faça o MagicDNS ou o DNS da rede resolver o hostname escolhido para o IP mesh do Homelab.
+2. Emita um certificado para esse hostname usando ACME DNS-01 com uma CA como Let's Encrypt, ou use uma cadeia já confiável pelos aparelhos. Configure `AGENDA_HEADSCALE_HOSTNAME`, `AGENDA_HEADSCALE_IP`, `AGENDA_TLS_CERT_FILE` e `AGENDA_TLS_KEY_FILE` no ambiente do Caddy. Use [Caddyfile.headscale.example](deploy/Caddyfile.headscale.example) para escutar só no IP mesh e encaminhar ao hub em loopback. O exemplo carrega PEMs e exige recarregar o Caddy após a renovação. Em uma instalação Caddy existente, incorpore o site respeitando a configuração global de redirecionamentos HTTP.
+3. Defina `AGENDA_PUBLIC_URL=https://<hostname>:8550` no hub, inicie o hub e o Caddy, e autorize somente os dispositivos ou grupos necessários na política do Headscale.
+
+Os dois modos usam a validação TLS padrão do sistema para hostnames HTTPS. Para anunciar uma rota LAN, mDNS ou IP privado/CGNAT, forneça `AGENDA_LAN_URL` e `AGENDA_LAN_CERT_FP` com o SHA-256 em hexadecimal do certificado folha (DER). Essa rota exige o build nativo do Agenda, que valida o fingerprint na conexão. A PWA seleciona uma rota HTTPS com hostname quando o convite oferece várias.
+
+### Primeiro pareamento e clientes DAV
+
+Com systemd, abra o Agenda via loopback no Homelab, selecione **Usar Servidor Local** e gere o QR na aba **CalDAV**. Escaneie o QR ou cole o link no cliente e compare os códigos de seis dígitos antes de aprovar.
+
+Com Docker, faça o primeiro pareamento pelo loopback do contêiner:
+
+```bash
+docker compose exec agenda node server/dist/manage-pairing.js start
+# Cole o link retornado no cliente para iniciar o pedido.
+docker compose exec agenda node server/dist/manage-pairing.js pending
+# Compare o código exibido nos dois lados antes de aprovar.
+docker compose exec agenda node server/dist/manage-pairing.js approve <request-id> owner
+```
+
+Após o primeiro pareamento, use a aba **CalDAV** com a sessão de dono para convidar outros aparelhos. Para compartilhar, aprove como **Amigo** e conceda acesso de leitura ou escrita ao calendário escolhido usando o nome da conta.
+
+Na aba **CalDAV**, gere uma senha de app para o DAVx⁵ e cadastre a URL `/dav/`, o usuário e a senha. Para Apple, gere o perfil `.mobileconfig` e instale-o em Ajustes ou Ajustes do Sistema. Os clientes DAV usam a cadeia TLS confiável do sistema. O perfil contém uma senha individual. Guarde-o com cuidado e revogue a senha pelo Agenda se o perfil precisar ser substituído.
+
+A integração opcional com Caderno usa `CADERNO_URL` e `CADERNO_TOKEN`. O dono pode atualizar o feed com `POST /v1/integrations/caderno/sync`.
+
+## Validação local
+
+```bash
+npm run typecheck
+npm run build
+npm test
+npm run lint:hygiene
+npm --prefix mobile run build
+```
+
+O build mobile acima exporta os bundles iOS e Android. Para testar câmera, transporte TLS nativo ou instalação do perfil em um aparelho, gere um build de desenvolvimento do Expo a partir de `mobile/`.
+
+## Licença e Atribuição
+
+Licenciado sob **GNU AGPL-3.0-or-later** — consulte [`LICENSE`](LICENSE), [`PRIVACY_POLICY.md`](PRIVACY_POLICY.md) e [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md).
+Baseado em **Agenda** por **Diego Barreto** (<https://github.com/BarretoDiego>).

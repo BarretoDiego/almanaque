@@ -1,0 +1,54 @@
+name: Release Mobile (Android & iOS)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: "Target platform"
+        required: true
+        type: choice
+        options: [all, android, ios]
+        default: all
+      profile:
+        description: "EAS build profile"
+        required: true
+        type: choice
+        options: [production, preview, demo]
+        default: production
+
+jobs:
+  eas-build:
+    runs-on: ubuntu-latest
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      EXPO_NO_TELEMETRY: "1"
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Hygiene check
+        working-directory: .
+        run: node scripts/check-hygiene.mjs
+      - name: Setup Expo & EAS
+        if: ${{ env.EXPO_TOKEN != '' }}
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - name: Install mobile dependencies
+        run: npm ci
+      - name: Typecheck mobile
+        run: npm run typecheck
+      - name: Build with EAS
+        if: ${{ env.EXPO_TOKEN != '' }}
+        env:
+          PLATFORM: ${{ inputs.platform || 'all' }}
+          PROFILE: ${{ inputs.profile || 'production' }}
+        run: eas build --platform "$PLATFORM" --profile "$PROFILE" --non-interactive --no-wait

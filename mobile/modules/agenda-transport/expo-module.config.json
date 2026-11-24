@@ -1,0 +1,5 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": { "modules": ["AgendaTransportModule"] },
+  "android": { "modules": ["dev.barreto.agenda.transport.AgendaTransportModule"] }
+}

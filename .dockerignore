@@ -1,0 +1,10 @@
+.git
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+**/.env*
+**/.expo
+**/data
+**/*.db*
+**/devices.json
+mobile

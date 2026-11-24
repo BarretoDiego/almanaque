@@ -1,0 +1,11 @@
+{
+	auto_https disable_redirects
+}
+
+# Required: DNS hostname, Headscale IPv4 and PEM paths. Issue the certificate
+# with ACME DNS-01 (or use a CA already trusted by the target devices).
+https://{$AGENDA_HEADSCALE_HOSTNAME}:{$AGENDA_TAILNET_PORT:8550} {
+	bind {$AGENDA_HEADSCALE_IP}
+	tls {$AGENDA_TLS_CERT_FILE} {$AGENDA_TLS_KEY_FILE}
+	reverse_proxy 127.0.0.1:4550
+}

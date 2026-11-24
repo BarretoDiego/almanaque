@@ -1,0 +1,40 @@
+{
+  "expo": {
+    "name": "Agenda",
+    "slug": "agenda",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "agenda",
+    "userInterfaceStyle": "dark",
+    "plugins": [
+      ["expo-camera", {
+        "cameraPermission": "Usada para ler o QR Code de pareamento do Agenda.",
+        "microphonePermission": false,
+        "recordAudioAndroid": false
+      }],
+      "expo-secure-store"
+    ],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "dev.barreto.agenda",
+      "infoPlist": {
+        "NSLocalNetworkUsageDescription": "Permite conectar ao servidor privado Agenda na rede local."
+      }
+    },
+    "android": {
+      "package": "dev.barreto.agenda",
+      "permissions": ["CAMERA"],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "data": [{ "scheme": "agenda", "host": "pair" }],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ]
+    },
+    "extra": {
+      "license": "AGPL-3.0-or-later",
+      "demoMode": false
+    }
+  }
+}

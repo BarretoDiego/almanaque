@@ -1,0 +1,26 @@
+[Unit]
+Description=Agenda Homelab Hub (Calendar, Contacts, CalDAV/CardDAV)
+After=network-online.target tailscaled.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=agenda
+Group=agenda
+WorkingDirectory=/opt/agenda
+EnvironmentFile=-/etc/agenda/agenda.env
+Environment=NODE_ENV=production
+Environment=AGENDA_HOST=127.0.0.1
+Environment=AGENDA_PORT=4550
+Environment=AGENDA_DATA_DIR=/var/lib/agenda
+ExecStart=/usr/bin/node /opt/agenda/server/dist/index.js
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+StateDirectory=agenda
+StateDirectoryMode=0700
+
+[Install]
+WantedBy=multi-user.target

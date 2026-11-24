@@ -1,0 +1,14 @@
+{
+  "name": "Agenda — Calendário & Contatos Privados",
+  "short_name": "Agenda",
+  "description": "Calendário CalDAV e Contatos CardDAV privados integrados à Tailscale e ao Homelab.",
+  "start_url": "/",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ],
+  "display": "standalone",
+  "background_color": "#0b1120",
+  "theme_color": "#2563eb",
+  "lang": "pt-BR"
+}
