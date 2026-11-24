@@ -79,6 +79,13 @@ function occursOn(event: EventOccurrence, day: Date): boolean {
   return new Date(event.start) < end && new Date(event.end) > start;
 }
 
+function formatEventDate(ev: EventOccurrence, options?: Intl.DateTimeFormatOptions): string {
+  return new Date(ev.start).toLocaleDateString(
+    "pt-BR",
+    ev.allDay ? { ...options, timeZone: "UTC" } : options,
+  );
+}
+
 function formatTimeRange(ev: EventOccurrence): string {
   if (ev.allDay) return "Dia inteiro";
   const s = new Date(ev.start);
@@ -999,7 +1006,7 @@ export function App() {
                   >
                     <div>
                       <div className="muted">
-                        {new Date(ev.start).toLocaleDateString("pt-BR", {
+                        {formatEventDate(ev, {
                           weekday: "short",
                           day: "2-digit",
                           month: "short",
@@ -1349,7 +1356,8 @@ export function App() {
               </span>
             </div>
             <p className="muted">
-              {new Date(selectedEvent.start).toLocaleString("pt-BR")} — {formatTimeRange(selectedEvent)}
+              {selectedEvent.allDay ? formatEventDate(selectedEvent) : new Date(selectedEvent.start).toLocaleString("pt-BR")}
+              {" — "}{formatTimeRange(selectedEvent)}
             </p>
             {selectedEvent.location && <p>📍 {selectedEvent.location}</p>}
             {selectedEvent.description && <p>{selectedEvent.description}</p>}
