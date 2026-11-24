@@ -8,6 +8,10 @@ version = '0.1.0'
 
 android {
   namespace "dev.barreto.agenda.transport"
+  defaultConfig {
+    versionCode 1
+    versionName project.version.toString()
+  }
 }
 
 dependencies {
