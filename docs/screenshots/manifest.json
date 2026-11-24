@@ -1,0 +1,51 @@
+[
+  {
+    "file": "calendario-mes.png",
+    "feature": "Calendário mensal",
+    "platform": "Web",
+    "alt": "Grade de novembro com eventos em três calendários coloridos e aniversário em rosa no dia 24",
+    "caption": "A visão Mês reúne os calendários Pessoal, Estudos e Trabalho. O aniversário foi criado automaticamente a partir de um contato de teste."
+  },
+  {
+    "file": "calendario-semana.png",
+    "feature": "Calendário semanal",
+    "platform": "Web",
+    "alt": "Sete colunas de 22 a 28 de novembro com blocos de eventos e horários",
+    "caption": "Ao selecionar Semana, o Agenda reorganiza os mesmos eventos por dia e distingue compromissos com horário de eventos de dia inteiro."
+  },
+  {
+    "file": "calendario-dia.png",
+    "feature": "Calendário diário",
+    "platform": "Web",
+    "alt": "Três eventos no dia 24 de novembro, incluindo um aniversário de dia inteiro e uma reunião recorrente",
+    "caption": "A visão Dia mostra a programação de 24 de novembro com horários, nomes de calendários e os eventos recorrentes."
+  },
+  {
+    "file": "calendario-pauta.png",
+    "feature": "Pauta",
+    "platform": "Web",
+    "alt": "Lista cronológica de eventos com cores por calendário e aniversário de dia inteiro em 24 de novembro",
+    "caption": "A Pauta ordena os eventos por data. O aniversário de dia inteiro aparece em 24 de novembro, a mesma data da grade mensal."
+  },
+  {
+    "file": "calendario-evento-recorrente.png",
+    "feature": "Detalhes de evento recorrente",
+    "platform": "Web",
+    "alt": "Detalhes da reunião Planejamento semanal da equipe sobre a semana do calendário",
+    "caption": "Ao abrir a reunião na semana, o Agenda exibe o horário, a Sala Aurora, a regra da série de seis reuniões e a ação de baixar o convite .ics."
+  },
+  {
+    "file": "contatos-grupos.png",
+    "feature": "Contatos e grupos",
+    "platform": "Web",
+    "alt": "Cinco contatos fictícios com e-mails example.org, grupos e um aniversário que aparece no calendário",
+    "caption": "A lista carrega os contatos da base temporária e exibe os grupos disponíveis para filtrar."
+  },
+  {
+    "file": "contatos-edicao-salva.png",
+    "feature": "Edição de contato",
+    "platform": "Web",
+    "alt": "O cartão de Clara Exemplo mostra o grupo Revisados, também disponível entre os filtros",
+    "caption": "Depois de editar Clara Exemplo e salvar, o Agenda recarrega a lista pela API e exibe o grupo Revisados no contato e nos filtros."
+  }
+]

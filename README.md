@@ -14,6 +14,18 @@ Alternativa privada, gratuita e open source (**GNU AGPL-3.0-or-later**) ao Googl
 - **Web PWA (`web/`, React + Vite + TypeScript)** e **Mobile (`mobile/`, Expo / React Native, bundle `dev.barreto.agenda`)**:
   - Visões **Mês**, **Semana**, **Dia** e **Pauta**, gestão de **Contatos**, geração de perfil `.mobileconfig` para Apple iOS/macOS e senhas para **DAVx⁵** no Android, Pareamento v2 com **Avançado** recolhido e **Modo Demonstração (`DEMO_MODE`)**.
 
+## Agenda em funcionamento
+
+![Grade mensal com três calendários coloridos e um aniversário vindo dos contatos](docs/screenshots/calendario-mes.png)
+
+A visão mensal reúne os calendários Pessoal, Estudos e Trabalho e projeta os aniversários registrados nos contatos.
+
+![Lista de contatos após salvar o grupo Revisados no contato fictício Clara Exemplo](docs/screenshots/contatos-edicao-salva.png)
+
+A lista recarrega após a edição e mostra o grupo atualizado no cartão e no filtro.
+
+A [galeria de capturas](docs/screenshots/README.md) inclui as demais visões, o detalhe da recorrência e o roteiro de reprodução. O [manifesto de imagens](docs/screenshots/manifest.json) lista os arquivos, os textos alternativos e as legendas para o Portal.
+
 ## Desenvolvimento
 
 Use Node.js 22.13+ e npm 10+.
