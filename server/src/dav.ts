@@ -98,14 +98,17 @@ function davPrivilegesXml(canWrite: boolean): string {
   return `<D:current-user-privilege-set><D:privilege><D:read/></D:privilege></D:current-user-privilege-set>`;
 }
 
-function authenticateDavRequest(req: IncomingMessage, store: AgendaStore): UserRecord | null {
+function authenticateDavRequest(
+  req: IncomingMessage,
+  store: AgendaStore,
+): { user: UserRecord; scopes: string[] | null } | null {
   const auth = req.headers.authorization;
   if (!auth) return null;
 
   if (auth.startsWith("Bearer ")) {
     const token = auth.slice(7).trim();
     const match = store.authenticateBearerToken(token);
-    return match?.user ?? null;
+    return match ? { user: match.user, scopes: null } : null;
   }
 
   if (auth.startsWith("Basic ")) {
@@ -115,7 +118,9 @@ function authenticateDavRequest(req: IncomingMessage, store: AgendaStore): UserR
     const username = decoded.slice(0, sep);
     const password = decoded.slice(sep + 1);
     const match = store.authenticateDavBasic(username, password);
-    return match?.user ?? null;
+    return match
+      ? { user: match.user, scopes: match.appPassword.scopes.split(",").map((scope) => scope.trim().toLowerCase()) }
+      : null;
   }
 
   return null;
@@ -254,7 +259,15 @@ export async function handleDavRequest(
     sendUnauthorized(res);
     return true;
   }
-  const user = authenticated;
+  const { user, scopes } = authenticated;
+  const namespace = pathname.toLowerCase().split("/")[2];
+  if (scopes && (
+    (namespace === "calendars" && !scopes.includes("caldav")) ||
+    (namespace === "addressbooks" && !scopes.includes("carddav"))
+  )) {
+    res.writeHead(403).end("Insufficient DAV scope");
+    return true;
+  }
 
   const depth = String(req.headers.depth ?? "1").toLowerCase();
   const normalizedPath = pathname === "/dav" ? "/dav/" : pathname;

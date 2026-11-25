@@ -146,7 +146,7 @@ interface PendingClaim {
     deviceId: string;
     role: UserRole;
     user: Pick<UserRecord, "id" | "username" | "displayName" | "email" | "role">;
-    redeliverUntilMs: number;
+    redeliverUntilMs?: number;
   };
 }
 
@@ -371,7 +371,6 @@ export class PairingService {
         email: user.email,
         role: user.role,
       },
-      redeliverUntilMs: nowMs + REDELIVERY_TTL_MS,
     };
 
     return { ok: true, deviceId: device.id, role, user };
@@ -412,10 +411,10 @@ export class PairingService {
       return { status: 200, body: { status: claim.status } };
     }
     if (claim.status === "approved") {
-      if (!claim.approvedPayload || nowMs > claim.approvedPayload.redeliverUntilMs) {
-        claim.approvedPayload = undefined;
+      if (!claim.approvedPayload) {
         return { status: 200, body: { status: "expired" } };
       }
+      claim.approvedPayload.redeliverUntilMs ??= nowMs + REDELIVERY_TTL_MS;
       return {
         status: 200,
         body: {
@@ -454,10 +453,11 @@ export class PairingService {
       if (claim.status === "pending" && nowMs > claim.expiresAtMs) {
         claim.status = "expired";
       }
-      if (claim.approvedPayload && nowMs > claim.approvedPayload.redeliverUntilMs) {
+      const redeliverUntilMs = claim.approvedPayload?.redeliverUntilMs;
+      if (redeliverUntilMs !== undefined && nowMs > redeliverUntilMs) {
         claim.approvedPayload = undefined;
       }
-      if (nowMs > claim.expiresAtMs + 120_000) {
+      if (nowMs > Math.max(claim.expiresAtMs + 120_000, redeliverUntilMs ?? 0)) {
         this.claims.delete(reqId);
       }
     }
