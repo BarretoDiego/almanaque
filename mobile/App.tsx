@@ -187,7 +187,8 @@ function Agenda() {
       const { target, send } = await findPairingRoute(parsed.urls, async (url) => {
         const request = createTransport(url.origin, parsed.fp);
         const info = await request("/.well-known/suite-service.json");
-        if (!info.ok || info.json<{ app: string }>().app !== "agenda") {
+        const app = info.ok ? info.json<{ app?: string }>().app : undefined;
+        if (app !== "almanaque" && app !== "agenda") {
           throw new Error("Servidor Agenda indisponível.");
         }
         return { target: url.origin, send: request };
