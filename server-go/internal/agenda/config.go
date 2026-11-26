@@ -6,11 +6,18 @@ import (
 )
 
 type Config struct {
+	ServerName, PublicURL, LANURL, LANFP                      string
+	Demo                                                      bool
 	Host, Port, DataDir, OwnerUsername, OwnerName, OwnerEmail string
 }
 
 func ConfigFromEnv() Config {
 	return Config{
+		ServerName:    strings.TrimSpace(env("AGENDA_SERVER_NAME", "Agenda HomeLab")),
+		PublicURL:     strings.TrimSuffix(strings.TrimSpace(os.Getenv("AGENDA_PUBLIC_URL")), "/"),
+		LANURL:        strings.TrimSuffix(strings.TrimSpace(os.Getenv("AGENDA_LAN_URL")), "/"),
+		LANFP:         strings.ToLower(strings.TrimSpace(os.Getenv("AGENDA_LAN_CERT_FP"))),
+		Demo:          os.Getenv("DEMO_MODE") == "1" || os.Getenv("DEMO_MODE") == "true",
 		Host:          env("AGENDA_HOST", "127.0.0.1"),
 		Port:          env("AGENDA_PORT", "4550"),
 		DataDir:       env("AGENDA_DATA_DIR", "./data"),

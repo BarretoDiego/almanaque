@@ -15,21 +15,36 @@ import (
 	"time"
 )
 
-type server struct{ store *store }
+type server struct {
+	store   *store
+	config  Config
+	pairing *pairingService
+}
 
 func New(ctx context.Context, config Config) (http.Handler, func() error, error) {
 	s, err := openStore(ctx, config)
 	if err != nil {
 		return nil, nil, err
 	}
-	app := &server{store: s}
+	app := &server{store: s, config: config, pairing: newPairing()}
+	api := app.apiRoutes()
 	start := time.Now()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+		w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Pair-Secret, Depth, If-Match, If-None-Match")
+		w.Header().Set("Access-Control-Allow-Methods", "GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS, PROPFIND, PROPPATCH, REPORT, MKCALENDAR")
+		if strings.HasPrefix(r.URL.Path, "/v1/") || strings.HasPrefix(r.URL.Path, "/dav") {
+			w.Header().Set("Cache-Control", "no-store")
+		}
+		if r.Method == http.MethodOptions && !strings.HasPrefix(r.URL.Path, "/dav") && !strings.HasPrefix(r.URL.Path, "/.well-known/") {
+			w.WriteHeader(204)
+			return
+		}
 		switch r.URL.Path {
 		case "/healthz":
 			w.Header().Set("Content-Type", "application/json; charset=utf-8")
 			_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "app": "agenda", "version": "0.1.0",
-				"uptimeSec": int(time.Since(start).Seconds()), "demoMode": false})
+				"uptimeSec": int(time.Since(start).Seconds()), "demoMode": config.Demo})
 		case "/.well-known/caldav", "/.well-known/carddav":
 			w.Header().Set("Location", "/dav/")
 			w.WriteHeader(http.StatusMovedPermanently)
@@ -37,7 +52,7 @@ func New(ctx context.Context, config Config) (http.Handler, func() error, error)
 			if r.URL.Path == "/dav" || strings.HasPrefix(r.URL.Path, "/dav/") {
 				app.dav(w, r)
 			} else {
-				http.NotFound(w, r)
+				api.ServeHTTP(w, r)
 			}
 		}
 	}), s.db.Close, nil

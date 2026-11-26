@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { createAgendaServer } from "../../server/src/server.ts";
+import { computeVerificationCode } from "../../server/src/pairing.ts";
 
 test("native DAV ports read legacy credentials, folders and sync snapshots and write compatible data", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "almanaque-go-"));
@@ -66,7 +67,7 @@ test("native DAV ports read legacy credentials, folders and sync snapshots and w
     await old.close();
   }
   const run = async (callback) => {
-    const process = spawn(bin, [], { env: { ...globalThis.process.env, AGENDA_DATA_DIR: dir, AGENDA_PORT: "0" } });
+    const process = spawn(bin, [], { env: { ...globalThis.process.env, AGENDA_DATA_DIR: dir, AGENDA_PORT: "0", AGENDA_PUBLIC_URL: "https://agenda.fixture.example:8550" } });
     const exit = once(process,"exit");
     try {
       const [line] = await Promise.race([
@@ -85,9 +86,56 @@ test("native DAV ports read legacy credentials, folders and sync snapshots and w
     method:"REPORT",
     body:`<C:calendar-query xmlns:C="urn:ietf:params:xml:ns:caldav"><C:calendar-data/><C:time-range start="${start}" end="${end}"/></C:calendar-query>`,
   });
+  const api = (base, path, method = "GET", data, token = device, headers = {}) => fetch(base + path, {
+    method, headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}), ...headers },
+    body: data === undefined ? undefined : JSON.stringify(data),
+  });
+  let revokedDevice, revokedDav;
   const moved = calendar.replace("Pesquisa & leitura","Evento editado com Go");
   const writtenCard = vcard.replace("contact-fixture@example.org","new-contact@example.org").replace("Joana & Lima","Contato Novo");
   await run(async (base) => {
+    const manifest = await (await fetch(base + "/.well-known/suite-service.json")).json();
+    assert.equal(manifest.suite, "selfstream");
+    assert.equal(manifest.app, "almanaque");
+    assert.equal((await fetch(base + manifest.healthPath)).status, 200);
+    const blocked = await api(base, "/v1/admin/pair/start", "POST", {}, "", { Origin: "https://external.example" });
+    assert.equal(blocked.status,403);
+    const invitation = await (await api(base, "/v1/admin/pair/start", "POST")).json();
+    assert.match(invitation.qrDataUrl,/^data:image\/png;base64,/);
+    assert.equal(new URL(invitation.uri).searchParams.get("url"),"https://agenda.fixture.example:8550");
+    const nonce = "0123456789abcdef";
+    const first = await (await api(base, "/v1/pair/claim", "POST", { secret:invitation.secret, nonce, device:"Test first" })).json();
+    assert.equal(first.code,computeVerificationCode(invitation.secret,nonce));
+    const nextInvitation = await (await api(base,"/v1/admin/pair/start","POST")).json();
+    const discarded = await (await api(base, "/v1/pair/claim", "POST", { secret:invitation.secret, nonce, device:"Test discarded" })).json();
+    assert.equal((await api(base,"/v1/admin/pair/approve","POST",{requestId:first.requestId})).status,200);
+    const delivery = (requestId,secret,method="GET",suffix="") => api(base,`/v1/pair/claim/${requestId}`+suffix,method,undefined,"",{"X-Pair-Secret":secret});
+    assert.equal((await (await delivery(discarded.requestId,invitation.secret)).json()).status,"denied");
+    assert.equal((await api(base, "/v1/pair/claim", "POST", { secret:nextInvitation.secret, nonce, device:"Other session" })).status,202);
+    const issued = await (await delivery(first.requestId,invitation.secret)).json();
+    assert.match(issued.token,/^[a-f0-9]{64}$/);
+    assert.equal((await delivery(first.requestId,invitation.secret,"POST","/ack")).status,200);
+    assert.equal((await delivery(first.requestId,invitation.secret)).status,404);
+    assert.equal((await api(base,"/v1/pair","GET",undefined,issued.token)).status,200);
+    const appPassword = await (await api(base,"/v1/dav/passwords","POST",{label:"Go Apple"},issued.token)).json();
+    assert.equal(appPassword.record.deviceId,issued.deviceId);
+    assert.equal((await request(base,"/dav/",{method:"PROPFIND",auth:encode(appPassword)})).status,207);
+    const profile = await api(base,"/v1/dav/mobileconfig","POST",{baseUrl:"https://agenda.fixture.example:8550"},issued.token);
+    assert.equal(profile.status,200);
+    assert.match(profile.headers.get("content-type"),/application\/x-apple-aspen-config/);
+    const plist = await profile.text();
+    assert.match(plist,/com\.apple\.caldav\.account/);
+    assert.match(plist,/com\.apple\.carddav\.account/);
+    assert.match(plist,/<key>CalDAVPort<\/key><integer>8550<\/integer>/);
+    const snapshot = join(dir,"devices.json");
+    assert.equal(statSync(snapshot).mode & 0o777,0o600);
+    const disk = readFileSync(snapshot,"utf8");
+    assert.ok(!disk.includes(issued.token));
+    assert.ok(disk.includes("tokenHashSha256"));
+    assert.equal((await api(base,`/v1/admin/devices/${issued.deviceId}`,"DELETE")).status,200);
+    revokedDevice = issued.token;
+    revokedDav = encode(appPassword);
+    assert.equal((await request(base,"/dav/",{method:"PROPFIND",auth:revokedDav})).status,401);
     assert.equal((await request(base,"/.well-known/caldav")).headers.get("location"),"/dav/");
     const unpaired = await request(base,"/dav/",{ method:"PROPFIND", auth:"" });
     assert.equal(unpaired.status,401);
@@ -127,6 +175,8 @@ test("native DAV ports read legacy credentials, folders and sync snapshots and w
   });
 
   await run(async (base) => {
+    assert.equal((await api(base,"/v1/pair","GET",undefined,revokedDevice)).status,401);
+    assert.equal((await request(base,"/dav/",{method:"PROPFIND",auth:revokedDav})).status,401);
     const change = await sync(base,bookPath,originalSyncToken);
     assert.equal(change.status,207);
     const xml = await change.text();

@@ -23,7 +23,8 @@ import (
 var schema string
 
 type store struct {
-	db *sql.DB
+	db       *sql.DB
+	snapshot deviceSnapshot
 }
 
 type queryable interface {
@@ -70,7 +71,12 @@ func openStore(ctx context.Context, config Config) (*store, error) {
 		db.Close()
 		return nil, fmt.Errorf("open agenda.db: %w", err)
 	}
-	return &store{db: db}, nil
+	s := &store{db: db, snapshot: deviceSnapshot{dir: path}}
+	if err := s.syncDevices(ctx); err != nil {
+		db.Close()
+		return nil, err
+	}
+	return s, nil
 }
 
 func migrate(ctx context.Context, db *sql.DB, config Config) error {
@@ -139,6 +145,7 @@ type user struct {
 	Role        string   `json:"role"`
 	CreatedAt   string   `json:"createdAt"`
 	Scopes      []string `json:"-"`
+	DeviceID    *string  `json:"-"`
 }
 
 func (s *store) authenticate(ctx context.Context, bearer, username, password string) (user, error) {
@@ -156,7 +163,9 @@ func (s *store) authenticate(ctx context.Context, bearer, username, password str
 		if subtle.ConstantTimeCompare([]byte(storedHash), []byte(tokenHash)) != 1 {
 			return u, sql.ErrNoRows
 		}
-		_, err = s.db.ExecContext(ctx, "UPDATE devices SET last_seen_at=? WHERE id=? AND revoked_at IS NULL", timestamp(), deviceID)
+		err = s.db.QueryRowContext(ctx, "UPDATE devices SET last_seen_at=? WHERE id=? AND revoked_at IS NULL RETURNING id",
+			timestamp(), deviceID).Scan(&deviceID)
+		u.DeviceID = &deviceID
 		return u, err
 	}
 
@@ -186,7 +195,7 @@ func (s *store) authenticate(ctx context.Context, bearer, username, password str
 		for _, scope := range strings.Split(p.scopes, ",") {
 			u.Scopes = append(u.Scopes, strings.ToLower(strings.TrimSpace(scope)))
 		}
-		_, err = s.db.ExecContext(ctx, "UPDATE dav_app_passwords SET last_used_at=? WHERE id=? AND revoked_at IS NULL", timestamp(), p.id)
+		err = s.db.QueryRowContext(ctx, "UPDATE dav_app_passwords SET last_used_at=? WHERE id=? AND revoked_at IS NULL RETURNING id", timestamp(), p.id).Scan(new(string))
 		return u, err
 	}
 	return u, sql.ErrNoRows

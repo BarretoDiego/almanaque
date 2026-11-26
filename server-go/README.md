@@ -22,5 +22,8 @@ Go 1.25 ou posterior:
 AGENDA_DATA_DIR=/caminho/para/copia-do-data AGENDA_PORT=0 go run ./cmd/agenda
 ```
 
-A instalação normal ainda executa o Hub Node. O primeiro corte depende da
-paridade de pareamento, API web/mobile, sincronização Caderno e demais rotas.
+O candidato também processa o manifesto, Pareamento v2 com QR, emissão e
+revogação de senhas DAV por dispositivo e o perfil Apple `.mobileconfig`.
+
+A instalação normal ainda executa o Hub Node. O corte depende da paridade da API
+web/mobile, demonstração e sincronização com o Caderno.
