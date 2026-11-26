@@ -16,15 +16,22 @@ import (
 )
 
 type server struct {
-	store   *store
-	config  Config
-	pairing *pairingService
+	upstream cadernoState
+	store    *store
+	config   Config
+	pairing  *pairingService
 }
 
 func New(ctx context.Context, config Config) (http.Handler, func() error, error) {
 	s, err := openStore(ctx, config)
 	if err != nil {
 		return nil, nil, err
+	}
+	if config.Demo {
+		if err := seedDemo(ctx, s); err != nil {
+			s.db.Close()
+			return nil, nil, err
+		}
 	}
 	app := &server{store: s, config: config, pairing: newPairing()}
 	api := app.apiRoutes()

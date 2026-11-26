@@ -28,12 +28,12 @@ func (s *store) virtual(ctx context.Context, db queryable, u user, slug string) 
 	case "_birthdays":
 		c.Name, c.Description, c.Color = "Aniversários", "Aniversários dos contatos", "#EC4899"
 		revisionID = u.ID + ":birthdays"
-		type birthday struct{ uid, name, date, etag, updated string }
+		type birthday struct{ id, uid, name, date, etag, updated string }
 		contacts, err := collect(ctx, db, func(row scanner) (birthday, error) {
 			var b birthday
-			err := row.Scan(&b.uid, &b.name, &b.date, &b.etag, &b.updated)
+			err := row.Scan(&b.id, &b.uid, &b.name, &b.date, &b.etag, &b.updated)
 			return b, err
-		}, `SELECT c.uid,c.full_name,c.birthday,c.etag,c.updated_at FROM contacts c JOIN addressbooks a ON a.id=c.addressbook_id
+		}, `SELECT c.id,c.uid,c.full_name,c.birthday,c.etag,c.updated_at FROM contacts c JOIN addressbooks a ON a.id=c.addressbook_id
 			WHERE a.owner_id=? AND c.birthday IS NOT NULL ORDER BY c.full_name COLLATE NOCASE ASC`, u.ID)
 		if err != nil {
 			return c, nil, err
@@ -53,7 +53,7 @@ func (s *store) virtual(ctx context.Context, db queryable, u user, slug string) 
 			if knownYear {
 				desc = "Nascimento: " + start.Format("02/01/2006")
 			}
-			item := resource{UID: uid, Name: uid, ETag: b.etag, Start: iso(start), End: iso(start.AddDate(0, 0, 1)),
+			item := resource{ID: "birthday-" + b.id, UID: uid, Name: uid, ETag: b.etag, Start: iso(start), End: iso(start.AddDate(0, 0, 1)),
 				Timezone: "UTC", RRule: ptr("FREQ=YEARLY"), Exdates: "[]", AllDay: true}
 			item.Payload = virtualICS(virtualEvent{resource: item, Summary: "🎂 Aniversário de " + b.name, Description: desc,
 				Updated: b.updated, Status: "CONFIRMED", Alarm: ptr(0)})
@@ -63,14 +63,14 @@ func (s *store) virtual(ctx context.Context, db queryable, u user, slug string) 
 		c.Name, c.Description, c.Color = "Tarefas (Caderno)", "Tarefas com prazo vindas do Caderno", "#F59E0B"
 		revisionID = u.ID + ":caderno"
 		type task struct {
-			external, title, notes, due, priority, source, updated string
-			completed                                              bool
+			id, external, title, notes, due, priority, source, updated string
+			completed                                                  bool
 		}
 		tasks, err := collect(ctx, db, func(row scanner) (task, error) {
 			var t task
-			err := row.Scan(&t.external, &t.title, &t.notes, &t.due, &t.priority, &t.source, &t.updated, &t.completed)
+			err := row.Scan(&t.id, &t.external, &t.title, &t.notes, &t.due, &t.priority, &t.source, &t.updated, &t.completed)
 			return t, err
-		}, `SELECT external_id,title,notes,due_at,priority,COALESCE(source_url,''),updated_at,completed
+		}, `SELECT id,external_id,title,notes,due_at,priority,COALESCE(source_url,''),updated_at,completed
 			FROM caderno_tasks_cache ORDER BY due_at ASC`)
 		if err != nil {
 			return c, nil, err
@@ -99,7 +99,7 @@ func (s *store) virtual(ctx context.Context, db queryable, u user, slug string) 
 				}
 				desc += "Link: " + t.source
 			}
-			item := resource{UID: uid, Name: uid, ETag: `"caderno-` + t.updated + `"`, Start: iso(start), End: iso(start.Add(duration)),
+			item := resource{ID: "caderno-" + t.id, UID: uid, Name: uid, ETag: `"caderno-` + t.updated + `"`, Start: iso(start), End: iso(start.Add(duration)),
 				Timezone: "UTC", Exdates: "[]", AllDay: allDay}
 			item.Payload = virtualICS(virtualEvent{resource: item, Summary: icon + " [Caderno] " + t.title, Description: desc,
 				Updated: t.updated, Status: status, Alarm: alarm})

@@ -291,11 +291,20 @@ type postalAddress struct {
 }
 
 type contactFields struct {
-	UID, FullName, GivenName, FamilyName, Nickname, Org, Title, Note string
-	Emails, Phones                                                   []propertyValue
-	Addresses                                                        []postalAddress
-	Groups                                                           []string
-	Birthday, Photo                                                  *string
+	UID        string          `json:"uid"`
+	FullName   string          `json:"fullName"`
+	GivenName  string          `json:"givenName"`
+	FamilyName string          `json:"familyName"`
+	Nickname   string          `json:"nickname"`
+	Org        string          `json:"org"`
+	Title      string          `json:"title"`
+	Note       string          `json:"note"`
+	Emails     []propertyValue `json:"emails"`
+	Phones     []propertyValue `json:"phones"`
+	Addresses  []postalAddress `json:"addresses"`
+	Groups     []string        `json:"groups"`
+	Birthday   *string         `json:"birthday"`
+	Photo      *string         `json:"photoDataUri"`
 }
 
 func parseBirthday(raw string) *string {

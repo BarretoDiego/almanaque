@@ -188,6 +188,13 @@ func (a *server) writeResource(w http.ResponseWriter, r *http.Request, u user, i
 	}
 }
 
+func nullableName(name string) any {
+	if name == "" {
+		return nil
+	}
+	return name
+}
+
 func jsonText(v any) string {
 	data, _ := json.Marshal(v)
 	return string(data)
@@ -202,7 +209,7 @@ func putEvent(ctx context.Context, tx *sql.Tx, id, name, raw, tag, now string, e
 		timezone=excluded.timezone,rrule=excluded.rrule,exdates_json=excluded.exdates_json,alarms_json=excluded.alarms_json,
 		attendees_json=excluded.attendees_json,organizer=excluded.organizer,status=excluded.status,raw_ics=excluded.raw_ics,
 		etag=excluded.etag,sequence=excluded.sequence,updated_at=excluded.updated_at`,
-		uuid.NewString(), id, ev.UID, name, ev.Summary, ev.Description, ev.Location, ev.Start, ev.End, ev.AllDay, ev.Timezone, ev.RRule,
+		uuid.NewString(), id, ev.UID, nullableName(name), ev.Summary, ev.Description, ev.Location, ev.Start, ev.End, ev.AllDay, ev.Timezone, ev.RRule,
 		jsonText(ev.Exdates), jsonText(ev.Alarms), jsonText(ev.Attendees), ev.Organizer, ev.Status, raw, tag, ev.Sequence, now, now)
 	return err
 }
@@ -216,7 +223,7 @@ func putContact(ctx context.Context, tx *sql.Tx, id, name, raw, tag, now string,
 		emails_json=excluded.emails_json,phones_json=excluded.phones_json,addresses_json=excluded.addresses_json,
 		birthday=excluded.birthday,groups_json=excluded.groups_json,note=excluded.note,photo_data_uri=excluded.photo_data_uri,
 		raw_vcf=excluded.raw_vcf,etag=excluded.etag,updated_at=excluded.updated_at`,
-		uuid.NewString(), id, c.UID, name, c.FullName, c.GivenName, c.FamilyName, c.Nickname, c.Org, c.Title, jsonText(c.Emails),
+		uuid.NewString(), id, c.UID, nullableName(name), c.FullName, c.GivenName, c.FamilyName, c.Nickname, c.Org, c.Title, jsonText(c.Emails),
 		jsonText(c.Phones), jsonText(c.Addresses), c.Birthday, jsonText(c.Groups), c.Note, c.Photo, raw, tag, now, now)
 	return err
 }

@@ -6,6 +6,8 @@ import (
 )
 
 type Config struct {
+	WebDir                                                    string
+	CadernoURL, CadernoToken                                  string
 	ServerName, PublicURL, LANURL, LANFP                      string
 	Demo                                                      bool
 	Host, Port, DataDir, OwnerUsername, OwnerName, OwnerEmail string
@@ -13,6 +15,9 @@ type Config struct {
 
 func ConfigFromEnv() Config {
 	return Config{
+		WebDir:        env("AGENDA_WEB_DIST_DIR", defaultWebDir()),
+		CadernoURL:    strings.TrimSuffix(strings.TrimSpace(os.Getenv("CADERNO_URL")), "/"),
+		CadernoToken:  strings.TrimSpace(os.Getenv("CADERNO_TOKEN")),
 		ServerName:    strings.TrimSpace(env("AGENDA_SERVER_NAME", "Agenda HomeLab")),
 		PublicURL:     strings.TrimSuffix(strings.TrimSpace(os.Getenv("AGENDA_PUBLIC_URL")), "/"),
 		LANURL:        strings.TrimSuffix(strings.TrimSpace(os.Getenv("AGENDA_LAN_URL")), "/"),

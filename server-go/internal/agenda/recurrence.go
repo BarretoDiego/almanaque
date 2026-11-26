@@ -17,14 +17,20 @@ func parseTime(s string) (time.Time, error) {
 }
 func iso(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05.000Z") }
 
+type slot struct{ start, end time.Time }
+
 func overlaps(item resource, from, until time.Time) bool {
+	return len(expand(item, from, until, 1)) > 0
+}
+
+func expand(item resource, from, until time.Time, limit int) []slot {
 	start, err := parseTime(item.Start)
 	if err != nil {
-		return false
+		return nil
 	}
 	end, err := parseTime(item.End)
 	if err != nil {
-		return false
+		return nil
 	}
 	duration := time.Minute
 	if item.AllDay {
@@ -50,8 +56,14 @@ func overlaps(item resource, from, until time.Time) bool {
 		}
 		return false
 	}
+	one := func(test bool) []slot {
+		if test {
+			return []slot{{start, start.Add(duration)}}
+		}
+		return nil
+	}
 	if item.RRule == nil || *item.RRule == "" {
-		return matches(start) && !excluded(start)
+		return one(matches(start) && !excluded(start))
 	}
 	loc := time.UTC
 	if !item.AllDay && item.Timezone != "" {
@@ -61,18 +73,22 @@ func overlaps(item resource, from, until time.Time) bool {
 	}
 	opt, err := rrule.StrToROptionInLocation(strings.ToUpper(*item.RRule), loc)
 	if err != nil || opt.Freq > rrule.DAILY {
-		return matches(start)
+		return one(matches(start))
 	}
 	opt.Dtstart = start.In(loc)
 	rule, err := rrule.NewRRule(*opt)
 	if err != nil {
-		return matches(start)
+		return one(matches(start))
 	}
+	result := []slot{}
 	next := rule.Iterator()
 	for current, ok := next(); ok && !current.After(until); current, ok = next() {
 		if matches(current) && !excluded(current) {
-			return true
+			result = append(result, slot{current, current.Add(duration)})
+			if len(result) >= limit {
+				break
+			}
 		}
 	}
-	return false
+	return result
 }

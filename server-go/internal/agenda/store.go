@@ -203,6 +203,8 @@ func (s *store) authenticate(ctx context.Context, bearer, username, password str
 
 type collection struct {
 	ID, OwnerID, Owner, Slug, Name, Description, Color, Timezone, CTag, SyncToken, Permission string
+	CreatedAt, UpdatedAt                                                                      string
+	IsDefault                                                                                 bool
 	Calendar, Virtual                                                                         bool
 }
 
@@ -211,17 +213,17 @@ func (c collection) writable() bool {
 }
 
 const calendarSelect = `SELECT c.id,c.owner_id,u.username,c.slug,c.name,c.description,c.color,c.timezone,c.ctag,c.sync_token,
-	CASE WHEN c.owner_id=? THEN 'owner' ELSE coalesce(s.permission,'') END
+	CASE WHEN c.owner_id=? THEN 'owner' ELSE coalesce(s.permission,'') END, c.is_default, c.created_at, c.updated_at
 	FROM calendars c JOIN users u ON u.id=c.owner_id LEFT JOIN calendar_shares s ON s.calendar_id=c.id AND s.shared_with_user_id=?`
 
-const bookSelect = `SELECT a.id,a.owner_id,u.username,a.slug,a.name,a.description,'','',a.ctag,a.sync_token,'owner'
+const bookSelect = `SELECT a.id,a.owner_id,u.username,a.slug,a.name,a.description,'','',a.ctag,a.sync_token,'owner',a.is_default,a.created_at,a.updated_at
 	FROM addressbooks a JOIN users u ON u.id=a.owner_id`
 
 func scanCollection(isCalendar bool) func(scanner) (collection, error) {
 	return func(row scanner) (collection, error) {
 		var c collection
 		c.Calendar = isCalendar
-		err := row.Scan(&c.ID, &c.OwnerID, &c.Owner, &c.Slug, &c.Name, &c.Description, &c.Color, &c.Timezone, &c.CTag, &c.SyncToken, &c.Permission)
+		err := row.Scan(&c.ID, &c.OwnerID, &c.Owner, &c.Slug, &c.Name, &c.Description, &c.Color, &c.Timezone, &c.CTag, &c.SyncToken, &c.Permission, &c.IsDefault, &c.CreatedAt, &c.UpdatedAt)
 		return c, err
 	}
 }
@@ -253,11 +255,11 @@ func (s *store) collection(ctx context.Context, db queryable, u user, isCalendar
 }
 
 type resource struct {
-	UID, Name, Payload, ETag string
-	Start, End, Timezone     string
-	RRule                    *string
-	Exdates                  string
-	AllDay                   bool
+	ID, UID, Name, Payload, ETag string
+	Start, End, Timezone         string
+	RRule                        *string
+	Exdates                      string
+	AllDay                       bool
 }
 
 func scanEvent(row scanner) (resource, error) {
