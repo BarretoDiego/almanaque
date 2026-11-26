@@ -9,11 +9,10 @@ User=agenda
 Group=agenda
 WorkingDirectory=/opt/agenda
 EnvironmentFile=-/etc/agenda/agenda.env
-Environment=NODE_ENV=production
 Environment=AGENDA_HOST=127.0.0.1
 Environment=AGENDA_PORT=4550
 Environment=AGENDA_DATA_DIR=/var/lib/agenda
-ExecStart=/usr/bin/node /opt/agenda/server/dist/index.js
+ExecStart=/opt/agenda/server-go/dist/agenda
 Restart=on-failure
 RestartSec=5
 NoNewPrivileges=true

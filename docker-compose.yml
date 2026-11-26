@@ -27,7 +27,7 @@ services:
     volumes:
       - "${AGENDA_HOST_DATA_DIR:-agenda_data}:/data"
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4550/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test: ["CMD", "/usr/local/bin/agenda", "healthcheck"]
       interval: 30s
       timeout: 5s
       retries: 3

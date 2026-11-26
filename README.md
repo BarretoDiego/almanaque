@@ -4,7 +4,7 @@ Alternativa privada, gratuita e open source (**GNU AGPL-3.0-or-later**) ao Googl
 
 ## Recursos Principais
 
-- **Homelab Hub (`server/`, Node 22+ TypeScript + SQLite WAL)**:
+- **Homelab Hub (`server-go/`, Go e SQLite WAL)**:
   - Escuta em `127.0.0.1:4550`, disponível na porta mesh `8550` via Tailscale Serve ou Caddy.
   - Descoberta da suite em `GET /healthz` e `GET /.well-known/suite-service.json`.
   - **Calendários RFC 5545 / iCalendar + CalDAV (RFC 4791)**: múltiplos calendários coloridos, dia inteiro e fuso horário, recorrências `RRULE` + `EXDATE`, lembretes `VALARM`, importação/exportação `.ics`, convites `.ics` (`METHOD:REQUEST`), e endpoints CalDAV (`/.well-known/caldav`, `OPTIONS`, `PROPFIND`, `PROPPATCH`, `REPORT` `calendar-query`/`calendar-multiget`/`sync-collection`, `MKCALENDAR`, `PUT`/`DELETE` com `ETag`/`If-Match`).
@@ -28,7 +28,7 @@ A [galeria de capturas](docs/screenshots/README.md) inclui as demais visões, o 
 
 ## Desenvolvimento
 
-Use Node.js 22.13+ e npm 10+.
+Use Go 1.25+ para o Hub. A PWA e os testes de compatibilidade usam Node.js 22.13+ e npm 10+.
 
 ```bash
 npm ci
@@ -37,7 +37,7 @@ npm run dev:server
 npm run dev:web
 ```
 
-A API escuta em `http://127.0.0.1:4550`. Abra a PWA de desenvolvimento em `http://localhost:5173` e escolha **Usar Servidor Local**. Para conhecer o app com dados fictícios, use **Modo Demonstração** na tela inicial. Os builds também aceitam `VITE_DEMO_MODE=1` (PWA) e `EXPO_PUBLIC_DEMO_MODE=1` (mobile). Para semear a base de demonstração do servidor, use `DEMO_MODE=1 npm run dev:server` com um diretório de dados separado.
+A API escuta em `http://127.0.0.1:4550`. Depois de `npm run build`, execute `npm start` para servir o Hub e a PWA compilada. Abra a PWA de desenvolvimento em `http://localhost:5173` e escolha **Usar Servidor Local**. Para conhecer o app com dados fictícios, use **Modo Demonstração** na tela inicial. Os builds também aceitam `VITE_DEMO_MODE=1` (PWA) e `EXPO_PUBLIC_DEMO_MODE=1` (mobile). Para semear a base de demonstração do servidor, use `DEMO_MODE=1 npm run dev:server` com um diretório de dados separado.
 
 ## Armazenamento
 
@@ -45,7 +45,7 @@ A API escuta em `http://127.0.0.1:4550`. Abra a PWA de desenvolvimento em `http:
 
 ## Homelab
 
-Copie `.env.example` para `.env`. O Docker Compose publica a porta do hub apenas em `127.0.0.1:4550`. Como alternativa ao contêiner, o arquivo [agenda.service](deploy/systemd/agenda.service) usa `/opt/agenda` para o checkout compilado e lê a configuração em `/etc/agenda/agenda.env`.
+Copie `.env.example` para `.env`. O Docker Compose publica a porta do hub apenas em `127.0.0.1:4550`. Como alternativa ao contêiner, o arquivo [agenda.service](deploy/systemd/agenda.service) executa `/opt/agenda/server-go/dist/agenda`, serve `/opt/agenda/web/dist` e lê a configuração em `/etc/agenda/agenda.env`. O Go abre o mesmo `agenda.db`, preserva credenciais e snapshots DAV. Pare a versão anterior e faça backup do volume antes de trocar o binário. Se o ambiente local usa `server/data/agenda.db` e a raiz ainda não contém um banco, o Hub mantém o diretório anterior como padrão.
 
 ### Modo Easy (Tailscale)
 
@@ -68,11 +68,11 @@ Com systemd, abra o Agenda via loopback no Homelab, selecione **Usar Servidor Lo
 Com Docker, faça o primeiro pareamento pelo loopback do contêiner:
 
 ```bash
-docker compose exec agenda node server/dist/manage-pairing.js start
+docker compose exec agenda agenda pair start
 # Cole o link retornado no cliente para iniciar o pedido.
-docker compose exec agenda node server/dist/manage-pairing.js pending
+docker compose exec agenda agenda pair pending
 # Compare o código exibido nos dois lados antes de aprovar.
-docker compose exec agenda node server/dist/manage-pairing.js approve <request-id> owner
+docker compose exec agenda agenda pair approve <request-id> owner
 ```
 
 Após o primeiro pareamento, use a aba **CalDAV** com a sessão de dono para convidar outros aparelhos. Para compartilhar, aprove como **Amigo** e conceda acesso de leitura ou escrita ao calendário escolhido usando o nome da conta.
@@ -87,6 +87,8 @@ A integração opcional com Caderno usa `CADERNO_URL` e `CADERNO_TOKEN`. O dono 
 npm run typecheck
 npm run build
 npm test
+npx playwright install chromium
+npm run test:web
 npm run lint:hygiene
 npm --prefix mobile run build
 ```
