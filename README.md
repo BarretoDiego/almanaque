@@ -39,6 +39,10 @@ npm run dev:web
 
 A API escuta em `http://127.0.0.1:4550`. Abra a PWA de desenvolvimento em `http://localhost:5173` e escolha **Usar Servidor Local**. Para conhecer o app com dados fictícios, use **Modo Demonstração** na tela inicial. Os builds também aceitam `VITE_DEMO_MODE=1` (PWA) e `EXPO_PUBLIC_DEMO_MODE=1` (mobile). Para semear a base de demonstração do servidor, use `DEMO_MODE=1 npm run dev:server` com um diretório de dados separado.
 
+## Armazenamento
+
+`AGENDA_DATA_DIR` concentra `agenda.db` e `devices.json`. Em disco de dados dedicado, siga a convenção da suite (`docs/storage-layout.md` no workspace): `AGENDA_DATA_DIR=<SUITE_DATA_ROOT>/agenda` na execução nativa/systemd, ou `AGENDA_HOST_DATA_DIR=<SUITE_DATA_ROOT>/agenda` no Docker Compose (vazio mantém o volume nomeado). A unit systemd usa `ProtectSystem=strict`: inclua o novo diretório em `ReadWritePaths` com um drop-in (`systemctl edit agenda`).
+
 ## Homelab
 
 Copie `.env.example` para `.env`. O Docker Compose publica a porta do hub apenas em `127.0.0.1:4550`. Como alternativa ao contêiner, o arquivo [agenda.service](deploy/systemd/agenda.service) usa `/opt/agenda` para o checkout compilado e lê a configuração em `/etc/agenda/agenda.env`.

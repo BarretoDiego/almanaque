@@ -22,8 +22,10 @@ services:
       CADERNO_URL: "${CADERNO_URL:-}"
       CADERNO_TOKEN: "${CADERNO_TOKEN:-}"
       DEMO_MODE: "${DEMO_MODE:-0}"
+    # Dados persistentes: volume nomeado por padrão; para um disco de dados dedicado
+    # defina AGENDA_HOST_DATA_DIR=<SUITE_DATA_ROOT>/agenda no .env (veja .env.example).
     volumes:
-      - agenda_data:/data
+      - "${AGENDA_HOST_DATA_DIR:-agenda_data}:/data"
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4550/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 30s
