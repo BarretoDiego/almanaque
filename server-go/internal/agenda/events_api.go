@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"slices"
@@ -34,9 +33,27 @@ func scanEventRecord(row scanner) (eventRecord, error) {
 	if err != nil {
 		return ev, err
 	}
-	err = errors.Join(json.Unmarshal([]byte(exdates), &ev.Exdates), json.Unmarshal([]byte(alarms), &ev.Alarms),
+	listErr := decodeEventLists(&ev, exdates, alarms, attendees)
+	return ev, listErr
+}
+
+func decodeEventLists(ev *eventRecord, exdates, alarms, attendees string) error {
+	return errors.Join(json.Unmarshal([]byte(exdates), &ev.Exdates), json.Unmarshal([]byte(alarms), &ev.Alarms),
 		json.Unmarshal([]byte(attendees), &ev.Attendees))
-	return ev, err
+}
+
+const eventOccurrenceQuery = `SELECT id,calendar_id,uid,summary,description,location,dtstart,dtend,all_day,timezone,
+	rrule,exdates_json,alarms_json,attendees_json,organizer,status FROM events`
+
+func scanOccurrenceEvent(row scanner) (eventRecord, error) {
+	var ev eventRecord
+	var exdates, alarms, attendees string
+	if err := row.Scan(&ev.ID, &ev.CalendarID, &ev.UID, &ev.Summary, &ev.Description, &ev.Location, &ev.Start, &ev.End,
+		&ev.AllDay, &ev.Timezone, &ev.RRule, &exdates, &alarms, &attendees, &ev.Organizer, &ev.Status); err != nil {
+		return ev, err
+	}
+	listErr := decodeEventLists(&ev, exdates, alarms, attendees)
+	return ev, listErr
 }
 
 func eventJSON(e eventRecord) map[string]any {
@@ -51,12 +68,30 @@ func eventJSON(e eventRecord) map[string]any {
 }
 
 func (e eventRecord) resource() resource {
-	return resource{UID: e.UID, Start: e.Start, End: e.End, Timezone: e.Timezone, RRule: e.RRule, Exdates: jsonText(e.Exdates), AllDay: e.AllDay}
+	return resource{UID: e.UID, Start: e.Start, End: e.End, Timezone: e.Timezone, RRule: e.RRule, Exdates: e.Exdates, AllDay: e.AllDay}
 }
 
 type occurrence struct {
-	Start  string         `json:"start"`
-	Fields map[string]any `json:"-"`
+	EventID       string     `json:"eventId"`
+	CalendarID    string     `json:"calendarId"`
+	CalendarName  string     `json:"calendarName"`
+	CalendarColor string     `json:"calendarColor"`
+	UID           string     `json:"uid"`
+	OccurrenceID  string     `json:"occurrenceId"`
+	Summary       string     `json:"summary"`
+	Description   string     `json:"description"`
+	Location      string     `json:"location"`
+	Start         string     `json:"start"`
+	End           string     `json:"end"`
+	AllDay        bool       `json:"allDay"`
+	Timezone      string     `json:"timezone"`
+	RRule         *string    `json:"rrule"`
+	Alarms        []alarm    `json:"alarms"`
+	Attendees     []attendee `json:"attendees"`
+	Organizer     *string    `json:"organizer"`
+	Status        string     `json:"status"`
+	Source        string     `json:"source"`
+	ReadOnly      bool       `json:"readOnly"`
 }
 
 func (a *server) listEvents(w http.ResponseWriter, r *http.Request, u user) error {
@@ -85,19 +120,18 @@ func (a *server) listEvents(w http.ResponseWriter, r *http.Request, u user) erro
 	appendEvent := func(e eventRecord, c collection, source string, readOnly bool) {
 		for _, slot := range expand(e.resource(), start, end, 500) {
 			when := iso(slot.start)
-			fields := map[string]any{"eventId": e.ID, "calendarId": e.CalendarID, "calendarName": c.Name,
-				"calendarColor": c.Color, "uid": e.UID, "occurrenceId": e.UID + "::" + when, "summary": e.Summary,
-				"description": e.Description, "location": e.Location, "start": when, "end": iso(slot.end),
-				"allDay": e.AllDay, "timezone": e.Timezone, "rrule": e.RRule, "alarms": e.Alarms, "attendees": e.Attendees,
-				"organizer": e.Organizer, "status": e.Status, "source": source, "readOnly": readOnly}
-			results = append(results, occurrence{Start: when, Fields: fields})
+			results = append(results, occurrence{EventID: e.ID, CalendarID: e.CalendarID, CalendarName: c.Name,
+				CalendarColor: c.Color, UID: e.UID, OccurrenceID: e.UID + "::" + when, Summary: e.Summary,
+				Description: e.Description, Location: e.Location, Start: when, End: iso(slot.end), AllDay: e.AllDay,
+				Timezone: e.Timezone, RRule: e.RRule, Alarms: e.Alarms, Attendees: e.Attendees, Organizer: e.Organizer,
+				Status: e.Status, Source: source, ReadOnly: readOnly})
 		}
 	}
 	for _, c := range calendars {
 		if filter != "" && filter != c.ID {
 			continue
 		}
-		events, err := collect(ctx, a.store.db, scanEventRecord, eventRecordQuery+" WHERE calendar_id=? ORDER BY dtstart ASC", c.ID)
+		events, err := collect(ctx, a.store.db, scanOccurrenceEvent, eventOccurrenceQuery+" WHERE calendar_id=? ORDER BY dtstart ASC", c.ID)
 		if err != nil {
 			return err
 		}
@@ -131,11 +165,7 @@ func (a *server) listEvents(w http.ResponseWriter, r *http.Request, u user) erro
 		}
 	}
 	slices.SortStableFunc(results, func(a, b occurrence) int { return strings.Compare(a.Start, b.Start) })
-	fields := make([]map[string]any, 0, len(results))
-	for _, result := range results {
-		fields = append(fields, result.Fields)
-	}
-	apiJSON(w, 200, map[string]any{"from": from, "to": to, "occurrences": fields})
+	apiJSON(w, 200, map[string]any{"from": from, "to": to, "occurrences": results})
 	return nil
 }
 
@@ -264,11 +294,7 @@ func encodeEvent(e eventFields, method, now string) string {
 		if action == "" {
 			action = "DISPLAY"
 		}
-		sign, mins := "-", a.Minutes
-		if mins <= 0 {
-			sign, mins = "", -mins
-		}
-		lines = append(lines, "BEGIN:VALARM", "ACTION:"+action, fmt.Sprintf("TRIGGER:%sPT%dM", sign, mins),
+		lines = append(lines, "BEGIN:VALARM", "ACTION:"+action, "TRIGGER:"+triggerMinutes(a.Minutes),
 			"DESCRIPTION:"+icsEscaper.Replace(desc), "END:VALARM")
 	}
 	lines = append(lines, "END:VEVENT", "END:VCALENDAR")
@@ -276,6 +302,19 @@ func encodeEvent(e eventFields, method, now string) string {
 		lines[i] = foldICS(line)
 	}
 	return strings.Join(lines, "\r\n") + "\r\n"
+}
+
+func triggerMinutes(minutes int) string {
+	switch {
+	case minutes <= 0:
+		return "PT0M"
+	case minutes%1440 == 0:
+		return "-P" + strconv.Itoa(minutes/1440) + "D"
+	case minutes%60 == 0:
+		return "-PT" + strconv.Itoa(minutes/60) + "H"
+	default:
+		return "-PT" + strconv.Itoa(minutes) + "M"
+	}
 }
 
 func saveEvent(ctx context.Context, tx *sql.Tx, c collection, fields eventFields, raw string) (eventRecord, error) {

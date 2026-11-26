@@ -13,11 +13,17 @@
     "node": ">=22.13.0"
   },
   "scripts": {
-    "dev:server": "npm --workspace server run dev",
+    "dev:server": "go run ./server-go/cmd/agenda",
     "dev:web": "npm --workspace web run dev",
-    "build": "npm --workspace server run build && npm --workspace web run build",
+    "build": "npm run build:server && npm --workspace web run build",
     "typecheck": "npm --workspace server run typecheck && npm --workspace web run typecheck && npm --prefix mobile run typecheck",
-    "test": "npm --workspace server run test",
-    "lint:hygiene": "node scripts/check-hygiene.mjs"
+    "test": "go test -race ./server-go/... && npm --workspace server run test && node --import tsx --test server-go/test/dav-parity.mjs",
+    "lint:hygiene": "node scripts/check-hygiene.mjs",
+    "build:server": "go build -trimpath -o server-go/dist/agenda ./server-go/cmd/agenda",
+    "start": "server-go/dist/agenda",
+    "test:web": "node --test server-go/test/pwa-smoke.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.1"
   }
 }

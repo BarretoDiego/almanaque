@@ -22,3 +22,15 @@ Este projeto utiliza os seguintes pacotes open source de terceiros:
 | Node.js (`node:sqlite`, `node:crypto`, `node:http`) | MIT | Runtime do servidor, SQLite WAL e criptografia |
 
 Os textos completos das licenças das dependências instaladas encontram-se em seus respectivos pacotes em `node_modules/`.
+
+
+Dependências do Hub Go:
+
+| Pacote | Licença | Uso |
+|---|---|---|
+| [modernc.org/sqlite](https://pkg.go.dev/modernc.org/sqlite) | BSD-3-Clause | Driver SQLite Go sem CGO |
+| [rrule-go](https://github.com/teambition/rrule-go) | MIT | Expansão de recorrências iCalendar |
+| [Go QR Code](https://github.com/skip2/go-qrcode) | MIT | Geração do QR de pareamento |
+| [godotenv](https://github.com/joho/godotenv) | MIT | Leitura de `.env` |
+| [Google UUID](https://github.com/google/uuid) | BSD-3-Clause | IDs de recursos e perfis |
+| [golang.org/x/text](https://pkg.go.dev/golang.org/x/text) | BSD-3-Clause | Normalização Unicode |

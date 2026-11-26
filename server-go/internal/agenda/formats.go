@@ -217,7 +217,13 @@ func parseEvent(raw string) (eventFields, error) {
 				}
 			case "TRIGGER":
 				if d, ok := parseDuration(p.value); ok {
-					activeAlarm.Minutes = int(-d / time.Minute)
+					if d < 0 {
+						d = -d
+					}
+					activeAlarm.Minutes = int(d / time.Minute)
+					if d%time.Minute >= 30*time.Second {
+						activeAlarm.Minutes++
+					}
 				}
 			case "DESCRIPTION":
 				activeAlarm.Description = textUnescape.Replace(p.value)

@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	_ "embed"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
@@ -258,13 +259,17 @@ type resource struct {
 	ID, UID, Name, Payload, ETag string
 	Start, End, Timezone         string
 	RRule                        *string
-	Exdates                      string
+	Exdates                      []string
 	AllDay                       bool
 }
 
 func scanEvent(row scanner) (resource, error) {
 	var item resource
-	err := row.Scan(&item.UID, &item.Name, &item.Payload, &item.ETag, &item.Start, &item.End, &item.Timezone, &item.RRule, &item.Exdates, &item.AllDay)
+	var rawExdates string
+	err := row.Scan(&item.UID, &item.Name, &item.Payload, &item.ETag, &item.Start, &item.End, &item.Timezone, &item.RRule, &rawExdates, &item.AllDay)
+	if err == nil {
+		err = json.Unmarshal([]byte(rawExdates), &item.Exdates)
+	}
 	return item, err
 }
 

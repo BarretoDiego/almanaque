@@ -3,14 +3,17 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"net"
 	"net/http"
+	"os"
 	"os/signal"
 	"syscall"
 	"time"
 
 	"github.com/barretodiego/agenda/server-go/internal/agenda"
+	"github.com/joho/godotenv"
 )
 
 func main() {
@@ -20,9 +23,22 @@ func main() {
 }
 
 func run() error {
+	if err := godotenv.Load(); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("load .env: %w", err)
+	}
+	cfg := agenda.ConfigFromEnv()
+	if len(os.Args) > 1 {
+		switch {
+		case len(os.Args) == 2 && os.Args[1] == "healthcheck":
+			return healthcheck(cfg.Port)
+		case os.Args[1] == "pair":
+			return managePairing(cfg.Port, os.Args[2:])
+		default:
+			return errors.New("Uso: agenda [healthcheck | pair ...]")
+		}
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
-	cfg := agenda.ConfigFromEnv()
 	h, close, err := agenda.New(ctx, cfg)
 	if err != nil {
 		return err

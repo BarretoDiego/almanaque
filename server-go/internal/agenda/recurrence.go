@@ -1,7 +1,6 @@
 package agenda
 
 import (
-	"encoding/json"
 	"strings"
 	"time"
 	_ "time/tzdata"
@@ -42,10 +41,8 @@ func expand(item resource, from, until time.Time, limit int) []slot {
 	matches := func(candidate time.Time) bool {
 		return candidate.Add(duration).After(from) && !candidate.After(until)
 	}
-	var exdates []string
-	_ = json.Unmarshal([]byte(item.Exdates), &exdates)
 	excluded := func(candidate time.Time) bool {
-		for _, raw := range exdates {
+		for _, raw := range item.Exdates {
 			if item.AllDay {
 				if strings.HasPrefix(raw, candidate.UTC().Format(time.DateOnly)) {
 					return true

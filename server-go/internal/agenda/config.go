@@ -1,6 +1,7 @@
 package agenda
 
 import (
+	"errors"
 	"os"
 	"strings"
 )
@@ -25,7 +26,7 @@ func ConfigFromEnv() Config {
 		Demo:          os.Getenv("DEMO_MODE") == "1" || os.Getenv("DEMO_MODE") == "true",
 		Host:          env("AGENDA_HOST", "127.0.0.1"),
 		Port:          env("AGENDA_PORT", "4550"),
-		DataDir:       env("AGENDA_DATA_DIR", "./data"),
+		DataDir:       env("AGENDA_DATA_DIR", defaultDataDir()),
 		OwnerUsername: strings.ToLower(strings.TrimSpace(env("AGENDA_OWNER_USERNAME", "owner"))),
 		OwnerName:     strings.TrimSpace(env("AGENDA_OWNER_NAME", "Owner")),
 		OwnerEmail:    strings.TrimSpace(env("AGENDA_OWNER_EMAIL", "owner@agenda.local")),
@@ -37,4 +38,13 @@ func env(name, fallback string) string {
 		return value
 	}
 	return fallback
+}
+
+func defaultDataDir() string {
+	if _, err := os.Stat("data/agenda.db"); errors.Is(err, os.ErrNotExist) {
+		if _, err := os.Stat("server/data/agenda.db"); err == nil {
+			return "server/data"
+		}
+	}
+	return "./data"
 }
