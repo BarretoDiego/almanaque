@@ -85,7 +85,8 @@ export function findWebPairingRoute(routes: string[]): Promise<string> {
       credentials: "omit",
       signal: AbortSignal.timeout(5000),
     });
-    if (!response.ok || (await response.json()).app !== "agenda") {
+    const app = response.ok ? (await response.json())?.app : undefined;
+    if (app !== "almanaque" && app !== "agenda") {
       throw new Error("Servidor Agenda indisponível nesta rota.");
     }
     return origin;
