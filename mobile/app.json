@@ -1,6 +1,7 @@
 {
   "expo": {
     "name": "Agenda",
+    "icon": "./assets/icon.png",
     "slug": "agenda",
     "version": "0.1.0",
     "orientation": "portrait",
@@ -24,6 +25,10 @@
     },
     "android": {
       "package": "dev.barreto.agenda",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#080D3A"
+      },
       "permissions": ["CAMERA"],
       "intentFilters": [
         {

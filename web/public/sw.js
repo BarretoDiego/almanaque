@@ -1,4 +1,4 @@
-const CACHE = "agenda-shell-v1";
+const CACHE = "agenda-shell-v2";
 
 // Cache only public app-shell files. Account requests always go to the network.
 self.addEventListener("install", (event) => {
