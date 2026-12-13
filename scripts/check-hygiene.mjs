@@ -18,8 +18,8 @@ const IGNORE_DIRS = new Set([
 ]);
 
 const FORBIDDEN_PATTERNS = [
-  { name: "Personal tailnet domain", re: /sua-tailnet\.ts\.net/i },
-  { name: "Personal homelab hostname", re: /seu-homelab/i },
+  { name: "Personal tailnet domain", re: /\b[a-z0-9-]+\.tail[0-9a-f]{5,}\.ts\.net\b/i },
+  { name: "Personal homelab hostname", re: /meu-homelab/i },
   { name: "Tailscale auth key", re: /\btskey-[a-z0-9-]{10,}/i },
   { name: "GitHub PAT", re: /\bgh[pousr]_[A-Za-z0-9]{20,}/ },
   { name: "Generic OpenAI/Anthropic key", re: /\bsk-(proj-|ant-)?[A-Za-z0-9]{20,}/ },
