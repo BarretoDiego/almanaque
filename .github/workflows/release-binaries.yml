@@ -78,8 +78,47 @@ jobs:
           name: almanaque-${{ matrix.target }}
           path: dist/almanaque-${{ matrix.target }}.*
 
-  release:
+  package-macos-dmg:
+    name: Package macOS DMG
     needs: build
+    runs-on: macos-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: almanaque-macos-arm64
+          path: in
+
+      - name: Build .app bundle and DMG
+        run: |
+          mkdir -p stage/"Almanaque.app/Contents/MacOS" stage/"Almanaque.app/Contents/Resources"
+          tar -xzf "in/almanaque-macos-arm64.tar.gz" -C stage/"Almanaque.app/Contents/MacOS"
+          chmod +x stage/"Almanaque.app/Contents/MacOS/almanaque"
+          cat > stage/"Almanaque.app/Contents/Info.plist" <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleName</key><string>Almanaque</string>
+            <key>CFBundleDisplayName</key><string>Almanaque</string>
+            <key>CFBundleIdentifier</key><string>org.selfstream.almanaque</string>
+            <key>CFBundleExecutable</key><string>almanaque</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>CFBundleShortVersionString</key><string>1.0.0</string>
+            <key>LSMinimumSystemVersion</key><string>13.0</string>
+          </dict>
+          </plist>
+          PLIST
+          ln -s /Applications stage/Applications
+          mkdir -p out
+          hdiutil create -volname "Almanaque" -srcfolder stage -ov -format UDZO "out/almanaque-macos.dmg"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: almanaque-macos-dmg
+          path: out/almanaque-macos.dmg
+
+  release:
+    needs: [build, package-macos-dmg]
     if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
